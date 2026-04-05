@@ -1,18 +1,31 @@
-import type { Metadata } from 'next'
-import { DM_Sans, Geist_Mono } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { Inter, JetBrains_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
-const dmSans = DM_Sans({ 
+const inter = Inter({ 
   subsets: ["latin"],
-  variable: '--font-dm-sans',
-  weight: ['400', '500', '600', '700']
+  variable: '--font-inter',
+  weight: ['400', '500', '600', '700', '800']
 });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+
+const jetbrainsMono = JetBrains_Mono({ 
+  subsets: ["latin"],
+  variable: '--font-jetbrains',
+  weight: ['400', '500', '600']
+});
+
+export const viewport: Viewport = {
+  themeColor: '#1a1a2e',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+}
 
 export const metadata: Metadata = {
-  title: 'Clarity - Your Money, Your Future',
-  description: 'A personal finance app that helps young professionals understand their money without the overwhelm. See how your choices shape your future.',
+  title: 'Clarity | Premium Personal Finance',
+  description: 'The intelligent money companion for ambitious professionals. Visualize your future, master your present.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -40,7 +53,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${dmSans.variable} font-sans antialiased`}>
+      <body className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}>
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
