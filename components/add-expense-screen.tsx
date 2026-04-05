@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useApp } from "@/lib/app-context"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Slider } from "@/components/ui/slider"
 import { 
   ArrowLeft, 
   UtensilsCrossed, 
@@ -16,7 +17,12 @@ import {
   Briefcase,
   MoreHorizontal,
   Sparkles,
-  Check
+  Check,
+  TrendingDown,
+  Target,
+  Brain,
+  X,
+  ChevronDown
 } from "lucide-react"
 
 const categories = [
@@ -30,25 +36,66 @@ const categories = [
 ]
 
 export function AddExpenseScreen() {
-  const { setScreen, addTransaction, setPendingExpense } = useApp()
+  const { 
+    setScreen, 
+    addTransaction, 
+    setPendingExpense, 
+    goals,
+    user,
+    showMicroIntervention,
+    setShowMicroIntervention,
+    recordSmartDecision
+  } = useApp()
+  
   const [amount, setAmount] = useState("")
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [description, setDescription] = useState("")
   const [showSuccess, setShowSuccess] = useState(false)
+  const [reducedAmount, setReducedAmount] = useState(0)
+  const [showSmartSave, setShowSmartSave] = useState(false)
 
   const selectedCategoryData = categories.find((c) => c.id === selectedCategory)
   const isIncome = selectedCategory === "income"
+  const numericAmount = parseFloat(amount) || 0
+  
+  // Trigger micro intervention for expenses over threshold
+  useEffect(() => {
+    if (numericAmount >= 300 && !isIncome && selectedCategory) {
+      const timer = setTimeout(() => {
+        setShowMicroIntervention(true)
+      }, 500)
+      return () => clearTimeout(timer)
+    } else {
+      setShowMicroIntervention(false)
+    }
+  }, [numericAmount, isIncome, selectedCategory, setShowMicroIntervention])
+
+  // Calculate yearly impact
+  const weeklyFrequency = selectedCategory === "food" ? 5 : selectedCategory === "subscriptions" ? 1 : 3
+  const yearlyImpact = numericAmount * weeklyFrequency * 52
+
+  // Primary goal
+  const primaryGoal = goals[0]
+  const goalImpactMonths = primaryGoal && numericAmount > 0
+    ? Math.round((numericAmount * 12) / (primaryGoal.target - primaryGoal.current) * 10) / 10
+    : 0
 
   const handleSave = () => {
     if (!amount || !selectedCategory) return
 
+    const finalAmount = reducedAmount > 0 ? numericAmount - reducedAmount : numericAmount
+
     addTransaction({
-      amount: parseFloat(amount),
+      amount: finalAmount,
       category: selectedCategoryData?.name || "Other",
       description: description || selectedCategoryData?.name || "Transaction",
       date: new Date().toISOString().split("T")[0],
       type: isIncome ? "income" : "expense",
     })
+
+    if (reducedAmount > 0) {
+      recordSmartDecision(reducedAmount)
+    }
 
     setShowSuccess(true)
     setTimeout(() => {
@@ -60,11 +107,25 @@ export function AddExpenseScreen() {
     if (!amount || !selectedCategory) return
     
     setPendingExpense({
-      amount: parseFloat(amount),
+      amount: numericAmount,
       category: selectedCategoryData?.name || "Other",
       description: description || selectedCategoryData?.name || "Transaction",
     })
     setScreen("simulator")
+  }
+
+  const handleReduceAmount = (percent: number) => {
+    const reduction = Math.round(numericAmount * (percent / 100))
+    setReducedAmount(reduction)
+    setShowSmartSave(true)
+  }
+
+  const handleSkipExpense = () => {
+    recordSmartDecision(numericAmount)
+    setShowSuccess(true)
+    setTimeout(() => {
+      setScreen("home")
+    }, 1500)
   }
 
   return (
@@ -104,11 +165,18 @@ export function AddExpenseScreen() {
               transition={{ type: "spring", delay: 0.1 }}
               className="text-center"
             >
-              <div className="w-20 h-20 rounded-full bg-success/20 flex items-center justify-center mx-auto mb-4">
-                <Check className="w-10 h-10 text-success" />
+              <div className={`w-20 h-20 rounded-full ${reducedAmount > 0 ? "bg-success/20" : "bg-primary/20"} flex items-center justify-center mx-auto mb-4`}>
+                <Check className={`w-10 h-10 ${reducedAmount > 0 ? "text-success" : "text-primary"}`} />
               </div>
-              <p className="text-xl font-bold text-foreground">Saved!</p>
-              <p className="text-muted-foreground">Transaction recorded</p>
+              <p className="text-xl font-bold text-foreground">
+                {reducedAmount > 0 ? "Smart Save!" : "Saved!"}
+              </p>
+              <p className="text-muted-foreground">
+                {reducedAmount > 0 
+                  ? `You saved ₹${reducedAmount.toLocaleString("en-IN")} this time`
+                  : "Transaction recorded"
+                }
+              </p>
             </motion.div>
           </motion.div>
         )}
@@ -116,7 +184,7 @@ export function AddExpenseScreen() {
 
       {/* Amount Input */}
       <motion.div
-        className="px-6 mb-8"
+        className="px-6 mb-6"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
@@ -129,11 +197,34 @@ export function AddExpenseScreen() {
               type="number"
               placeholder="0"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                setAmount(e.target.value)
+                setReducedAmount(0)
+                setShowSmartSave(false)
+              }}
               className="text-4xl font-bold text-center border-0 bg-transparent p-0 h-auto focus-visible:ring-0 max-w-[200px]"
               autoFocus
             />
           </div>
+          
+          {/* Smart Save Indicator */}
+          <AnimatePresence>
+            {showSmartSave && reducedAmount > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="mt-4 p-3 bg-success/10 rounded-xl"
+              >
+                <p className="text-sm text-success font-medium">
+                  Smart saving: ₹{reducedAmount.toLocaleString("en-IN")}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Final amount: ₹{(numericAmount - reducedAmount).toLocaleString("en-IN")}
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </Card>
       </motion.div>
 
@@ -204,7 +295,7 @@ export function AddExpenseScreen() {
             disabled={!amount || !selectedCategory}
             className="w-full py-6"
           >
-            {isIncome ? "Add Income" : "Save Expense"}
+            {isIncome ? "Add Income" : reducedAmount > 0 ? `Save ₹${(numericAmount - reducedAmount).toLocaleString("en-IN")}` : "Save Expense"}
           </Button>
           
           {!isIncome && amount && selectedCategory && (
@@ -218,17 +309,6 @@ export function AddExpenseScreen() {
             </Button>
           )}
         </div>
-        
-        {!isIncome && amount && parseFloat(amount) > 500 && (
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="text-center text-sm text-muted-foreground mt-4"
-          >
-            Curious how this affects your goals? Tap &quot;See Future Impact&quot;
-          </motion.p>
-        )}
       </motion.div>
 
       {/* Quick Amount Buttons */}
@@ -253,6 +333,154 @@ export function AddExpenseScreen() {
           </div>
         </motion.div>
       )}
+
+      {/* Micro-Decision Intervention Bottom Sheet */}
+      <AnimatePresence>
+        {showMicroIntervention && !isIncome && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-foreground/30 backdrop-blur-sm z-40"
+            onClick={() => setShowMicroIntervention(false)}
+          >
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="absolute bottom-0 left-0 right-0 bg-card rounded-t-3xl shadow-2xl"
+            >
+              {/* Drag Handle */}
+              <div className="flex justify-center pt-3 pb-2">
+                <div className="w-10 h-1 bg-muted-foreground/30 rounded-full" />
+              </div>
+              
+              <div className="px-6 pb-8">
+                {/* Header */}
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Brain className="w-5 h-5 text-primary" />
+                    <span className="font-semibold text-foreground">Quick Insight</span>
+                  </div>
+                  <button
+                    onClick={() => setShowMicroIntervention(false)}
+                    className="w-8 h-8 rounded-full bg-muted flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4 text-muted-foreground" />
+                  </button>
+                </div>
+
+                {/* Yearly Impact */}
+                <Card className="p-4 mb-4 bg-warning/5 border-warning/20">
+                  <div className="flex items-center gap-3">
+                    <TrendingDown className="w-5 h-5 text-warning" />
+                    <div>
+                      <p className="text-sm text-muted-foreground">
+                        If you repeat this {weeklyFrequency}x/week
+                      </p>
+                      <p className="font-bold text-foreground">
+                        ₹{yearlyImpact.toLocaleString("en-IN")}/year
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Goal Impact */}
+                {primaryGoal && goalImpactMonths > 0 && (
+                  <Card className="p-4 mb-4 bg-primary/5 border-primary/20">
+                    <div className="flex items-center gap-3">
+                      <Target className="w-5 h-5 text-primary" />
+                      <div>
+                        <p className="text-sm text-muted-foreground">Impact on {primaryGoal.name}</p>
+                        <p className="font-medium text-foreground">
+                          Could delay by ~{goalImpactMonths} months
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+                )}
+
+                {/* Reduction Slider */}
+                <div className="mb-6">
+                  <p className="text-sm font-medium text-foreground mb-3">
+                    What if you reduced this?
+                  </p>
+                  <div className="flex gap-2">
+                    {[10, 20, 30].map((percent) => (
+                      <button
+                        key={percent}
+                        onClick={() => handleReduceAmount(percent)}
+                        className={`flex-1 py-3 rounded-xl text-sm font-medium transition-all ${
+                          reducedAmount === Math.round(numericAmount * (percent / 100))
+                            ? "bg-success text-success-foreground"
+                            : "bg-muted text-muted-foreground hover:bg-success/10 hover:text-success"
+                        }`}
+                      >
+                        -{percent}%
+                      </button>
+                    ))}
+                  </div>
+                  {reducedAmount > 0 && (
+                    <motion.p
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="text-center text-sm text-success mt-3"
+                    >
+                      You&apos;d save ₹{reducedAmount.toLocaleString("en-IN")} right now
+                    </motion.p>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="space-y-3">
+                  <Button
+                    onClick={() => {
+                      setShowMicroIntervention(false)
+                      if (reducedAmount > 0) {
+                        handleSave()
+                      }
+                    }}
+                    className="w-full py-6"
+                    disabled={reducedAmount === 0}
+                  >
+                    {reducedAmount > 0 
+                      ? `Save ₹${(numericAmount - reducedAmount).toLocaleString("en-IN")} Instead`
+                      : "Choose a reduction above"
+                    }
+                  </Button>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1 py-5"
+                      onClick={handleSkipExpense}
+                    >
+                      Skip Entirely
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="flex-1 py-5 text-muted-foreground"
+                      onClick={() => {
+                        setShowMicroIntervention(false)
+                        setReducedAmount(0)
+                      }}
+                    >
+                      I Need This
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Supportive Message */}
+                <p className="text-center text-xs text-muted-foreground mt-4">
+                  No judgment here — just helping you see the bigger picture
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

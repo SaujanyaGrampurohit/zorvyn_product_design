@@ -3,10 +3,21 @@
 import { motion } from "framer-motion"
 import { useApp } from "@/lib/app-context"
 import { Card } from "@/components/ui/card"
-import { TrendingUp, TrendingDown, Sparkles, ArrowRight, ChevronRight } from "lucide-react"
+import { 
+  TrendingUp, 
+  TrendingDown, 
+  Sparkles, 
+  ArrowRight, 
+  ChevronRight,
+  Flame,
+  Brain,
+  Shield,
+  Target,
+  Award
+} from "lucide-react"
 
 export function HomeDashboard() {
-  const { user, transactions, goals, setScreen } = useApp()
+  const { user, transactions, goals, setScreen, gamification } = useApp()
 
   const thisMonthExpenses = transactions
     .filter((t) => t.type === "expense" && t.date.startsWith("2026-04"))
@@ -34,26 +45,93 @@ export function HomeDashboard() {
     return "Good evening"
   }
 
+  // Future You Score color based on value
+  const getScoreColor = (score: number) => {
+    if (score >= 80) return "text-success"
+    if (score >= 60) return "text-primary"
+    if (score >= 40) return "text-warning"
+    return "text-destructive"
+  }
+
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
-      <div className="px-6 pt-8 pb-6">
+      <div className="px-6 pt-8 pb-4">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
+          className="flex items-center justify-between"
         >
-          <p className="text-muted-foreground mb-1">{greeting()},</p>
-          <h1 className="text-2xl font-bold text-foreground">{user.name || "Friend"}</h1>
+          <div>
+            <p className="text-muted-foreground mb-1">{greeting()},</p>
+            <h1 className="text-2xl font-bold text-foreground">{user.name || "Friend"}</h1>
+          </div>
+          
+          {/* Future You Score Badge */}
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: "spring", delay: 0.2 }}
+            className="flex items-center gap-2 bg-card border border-border px-3 py-2 rounded-xl shadow-sm"
+          >
+            <Brain className={`w-5 h-5 ${getScoreColor(gamification.futureYouScore)}`} />
+            <div>
+              <p className="text-xs text-muted-foreground">Future You</p>
+              <p className={`font-bold ${getScoreColor(gamification.futureYouScore)}`}>
+                {gamification.futureYouScore}
+              </p>
+            </div>
+          </motion.div>
         </motion.div>
       </div>
+
+      {/* Gamification Stats */}
+      <motion.div
+        className="px-6 mb-4"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15 }}
+      >
+        <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-6 px-6">
+          <Card className="px-4 py-3 flex items-center gap-3 shrink-0 bg-warning/5 border-warning/20">
+            <div className="w-10 h-10 rounded-xl bg-warning/20 flex items-center justify-center">
+              <Flame className="w-5 h-5 text-warning" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Streak</p>
+              <p className="font-bold text-foreground">{gamification.smartDecisionStreak} days</p>
+            </div>
+          </Card>
+          
+          <Card className="px-4 py-3 flex items-center gap-3 shrink-0 bg-success/5 border-success/20">
+            <div className="w-10 h-10 rounded-xl bg-success/20 flex items-center justify-center">
+              <Shield className="w-5 h-5 text-success" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">This Week</p>
+              <p className="font-bold text-foreground">₹{gamification.weeklyRegretAvoided.toLocaleString("en-IN")} saved</p>
+            </div>
+          </Card>
+          
+          <Card className="px-4 py-3 flex items-center gap-3 shrink-0 bg-primary/5 border-primary/20">
+            <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center">
+              <Award className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Total Saved</p>
+              <p className="font-bold text-foreground">₹{gamification.regretAvoided.toLocaleString("en-IN")}</p>
+            </div>
+          </Card>
+        </div>
+      </motion.div>
 
       {/* Main Balance Card */}
       <motion.div
         className="px-6 mb-6"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
+        transition={{ duration: 0.4, delay: 0.2 }}
       >
         <Card className="p-6 bg-primary text-primary-foreground border-0 overflow-hidden relative">
           <div className="absolute top-0 right-0 w-32 h-32 bg-primary-foreground/5 rounded-full -translate-y-1/2 translate-x-1/2" />
@@ -90,26 +168,51 @@ export function HomeDashboard() {
         </Card>
       </motion.div>
 
-      {/* Quick Insight */}
+      {/* Weekly Reflection Summary */}
+      {gamification.weeklyRegretAvoided > 0 && (
+        <motion.div
+          className="px-6 mb-6"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.25 }}
+        >
+          <Card className="p-4 bg-gradient-to-br from-success/10 to-success/5 border-success/20">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-success/20 flex items-center justify-center shrink-0">
+                <Award className="w-5 h-5 text-success" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-foreground mb-1">Weekly Win</p>
+                <p className="text-sm text-muted-foreground">
+                  You avoided ₹{gamification.weeklyRegretAvoided.toLocaleString("en-IN")} in regret spending this week. 
+                  That&apos;s {gamification.decisionsThisWeek} smart choices!
+                </p>
+              </div>
+            </div>
+          </Card>
+        </motion.div>
+      )}
+
+      {/* Quick Insight - Life Paths Engine CTA */}
       <motion.div
         className="px-6 mb-6"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.2 }}
+        transition={{ duration: 0.4, delay: 0.3 }}
       >
         <button
           onClick={() => setScreen("simulator")}
           className="w-full"
         >
-          <Card className="p-4 bg-accent/30 border-accent/50 hover:bg-accent/40 transition-colors">
+          <Card className="p-4 bg-gradient-to-br from-accent/30 to-accent/10 border-accent/30 hover:shadow-md transition-shadow">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-accent-foreground" />
+              <div className="w-12 h-12 rounded-xl bg-accent flex items-center justify-center">
+                <Sparkles className="w-6 h-6 text-accent-foreground" />
               </div>
               <div className="flex-1 text-left">
-                <p className="font-medium text-foreground">See your future self</p>
+                <p className="font-semibold text-foreground">Life Paths Engine</p>
                 <p className="text-sm text-muted-foreground">
-                  Tap to explore how your choices shape your tomorrow
+                  Explore how your choices shape your future
                 </p>
               </div>
               <ArrowRight className="w-5 h-5 text-muted-foreground" />
@@ -124,7 +227,7 @@ export function HomeDashboard() {
           className="px-6 mb-6"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.3 }}
+          transition={{ duration: 0.4, delay: 0.35 }}
         >
           <h3 className="text-sm font-medium text-muted-foreground mb-3">This Week</h3>
           <Card className="p-4">
